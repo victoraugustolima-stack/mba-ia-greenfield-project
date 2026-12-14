@@ -1,12 +1,12 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 0/10 completed
+**SIs:** 1/10 completed
 
 ### SI-03.1 — Dependencies, Configuration Namespaces, and Compose Infrastructure
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 11/11 passing (env.validation.integration-spec.ts)
+- **Observations:** `ioredis` pinned to 5.x: TypeORM 0.3 declares `ioredis@^5.0.4` as optional peer and npm refused 6.x. Storage and queue cases went into the existing `env.validation.integration-spec.ts` instead of a new file. Jest now runs with `maxWorkers: 1` and `test/setup-env.ts` (own queue prefix; public storage host = internal host inside the container), so plain `npm test` is deterministic.
 
 ### SI-03.2 — Video Entity, Migration, and Channel Lookup
 - **Status:** pending

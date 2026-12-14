@@ -25,7 +25,7 @@ Let an authenticated user upload a video of up to 10GB straight to the object st
 
 **Technical actions:**
 
-- Install `@nestjs/bullmq@^11.0.5`, `bullmq@^6.7.14`, `ioredis@^6.2.0`, `@aws-sdk/client-s3@^3.1190.0` and `@aws-sdk/s3-request-presigner@^3.1190.0` (phase-03-videos/TD-01, phase-03-videos/TD-02)
+- Install `@nestjs/bullmq@^11.0.5`, `bullmq@^6.7.14`, `ioredis@^5.11.1`, `@aws-sdk/client-s3@^3.1190.0` and `@aws-sdk/s3-request-presigner@^3.1190.0` (phase-03-videos/TD-01, phase-03-videos/TD-02)
 - Create `src/config/storage.config.ts` and `src/config/queue.config.ts` with `registerAs`, extend the Joi schema, and document every variable in `.env.example`
 - Add the `redis` and `minio` services to `compose.yaml` with healthchecks, named volumes and the bucket created at startup; `nestjs-api` waits for both (phase-03-videos/TD-01, phase-03-videos/TD-02, phase-03-videos/TD-03)
 - Install FFmpeg in `Dockerfile.dev` (phase-03-videos/TD-06)
@@ -35,7 +35,7 @@ Let an authenticated user upload a video of up to 10GB straight to the object st
 
 | File | Layer | Verifies |
 |------|-------|----------|
-| `src/config/env.validation.spec.ts` | Unit | Storage credentials and bucket are required; hosts default to Compose service names |
+| `src/config/env.validation.integration-spec.ts` | Unit (existing file) | Storage credentials and bucket are required; hosts default to Compose service names |
 
 **Dependencies:** None
 

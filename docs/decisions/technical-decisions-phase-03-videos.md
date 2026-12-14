@@ -32,7 +32,7 @@ _Evidence:_ statements marked **(verified)** were reproduced on 2026-12-14 in th
 ### Option A: BullMQ + Redis (`@nestjs/bullmq`)
 - **How:** Redis container; the API adds jobs through an injected `Queue`; the worker process runs a `@Processor` class extending `WorkerHost`.
 - **Pros:** Official NestJS integration. Attempts, exponential backoff, `UnrecoverableError`, stalled-job recovery and job-id deduplication are built in. CommonJS packages, compatible with the current ts-jest setup. Redis image is small.
-- **Cons:** Adds one more stateful service. Delivery is at-least-once, so the processor must be idempotent. Writing to PostgreSQL and Redis is a dual write that needs a recovery path. BullMQ 6 requires installing `ioredis` explicitly.
+- **Cons:** Adds one more stateful service. Delivery is at-least-once, so the processor must be idempotent. Writing to PostgreSQL and Redis is a dual write that needs a recovery path. BullMQ 6 requires installing `ioredis` explicitly, and it must stay on 5.x because of the peer range of TypeORM 0.3.
 
 ### Option B: RabbitMQ (`@nestjs/microservices` + `amqplib`)
 - **How:** RabbitMQ container; the API publishes to a durable exchange; the worker is a Nest microservice acknowledging messages.
@@ -48,7 +48,7 @@ _Evidence:_ statements marked **(verified)** were reproduced on 2026-12-14 in th
 
 **Decision:** A (BullMQ + Redis)
 
-**Libraries:** `@nestjs/bullmq@^11.0.5`, `bullmq@^6.7.14`, `ioredis@^6.2.0`
+**Libraries:** `@nestjs/bullmq@^11.0.5`, `bullmq@^6.7.14`, `ioredis@^5.11.1`
 
 ---
 

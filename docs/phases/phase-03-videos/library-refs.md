@@ -9,7 +9,7 @@ libs:
     context7_id: "/taskforcesh/bullmq"
     fetched_at: "2026-12-14T20:20:00-03:00"
   ioredis:
-    version: "^6.2.0"
+    version: "^5.11.1"
     context7_id: "/taskforcesh/bullmq"
     fetched_at: "2026-12-14T20:20:00-03:00"
   "@aws-sdk/client-s3":
@@ -53,7 +53,7 @@ export class VideoProcessor extends WorkerHost {
 
 **Source:** `/taskforcesh/bullmq` (Context7). Maps to `phase-03-videos/TD-01` and `phase-03-videos/TD-07`.
 
-- Version 6: `ioredis` is an optional peer dependency and must be installed explicitly.
+- Version 6: `ioredis` is an optional peer dependency and must be installed explicitly. BullMQ accepts `>=5`; TypeORM 0.3 accepts only `^5.0.4`, so the project uses 5.x.
 - Job options: `attempts`, `backoff: { type: 'exponential', delay }`, `removeOnComplete`, `removeOnFail`, `jobId`.
 - A custom `jobId` is ignored on `add` while a job with that id still exists. It cannot be an integer or contain `:`. A uuid is valid.
 - Throwing `UnrecoverableError` moves the job to failed without further attempts.

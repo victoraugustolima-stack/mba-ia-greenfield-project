@@ -46,7 +46,7 @@ sources_mtime:
 
 | Ref | Source | Scope | Topic | Status | Decision | Libraries |
 |-----|--------|-------|-------|--------|----------|-----------|
-| phase-03-videos/TD-01 | technical-decisions-phase-03-videos.md | Backend | Job Queue Technology | decided | A (BullMQ + Redis) | @nestjs/bullmq@^11.0.5, bullmq@^6.7.14, ioredis@^6.2.0 |
+| phase-03-videos/TD-01 | technical-decisions-phase-03-videos.md | Backend | Job Queue Technology | decided | A (BullMQ + Redis) | @nestjs/bullmq@^11.0.5, bullmq@^6.7.14, ioredis@^5.11.1 |
 | phase-03-videos/TD-02 | technical-decisions-phase-03-videos.md | Backend | Object Storage Client, Layout and Addressing | decided | A (AWS SDK v3, one private bucket, internal and public endpoints) | @aws-sdk/client-s3@^3.1190.0, @aws-sdk/s3-request-presigner@^3.1190.0 |
 | phase-03-videos/TD-03 | technical-decisions-phase-03-videos.md | Cross-layer | Upload Strategy for Files up to 10GB | decided | A (S3 multipart upload with presigned part URLs) | @aws-sdk/client-s3@^3.1190.0, @aws-sdk/s3-request-presigner@^3.1190.0 |
 | phase-03-videos/TD-04 | technical-decisions-phase-03-videos.md | Cross-layer | Unique Video URL Identifier | decided | A (Random 11-character base64url id with a unique constraint) | — |
@@ -79,7 +79,7 @@ _Source files:_
 
 **Recommendation:** **Option A (BullMQ + Redis)** — It covers the exact needs of long media jobs (backoff, unrecoverable failures, stalled recovery) without custom code and has first-party NestJS support. The transactional advantage of pg-boss is real, but the dual write is small here and is closed by making upload completion repeatable (TD-07). RabbitMQ would mean building retry by hand for routing features we do not use. `@nestjs/bullmq` stays on the 11.x line to match NestJS 11.
 
-**Libraries:** `@nestjs/bullmq@^11.0.5`, `bullmq@^6.7.14`, `ioredis@^6.2.0`
+**Libraries:** `@nestjs/bullmq@^11.0.5`, `bullmq@^6.7.14`, `ioredis@^5.11.1`
 
 ### phase-03-videos/TD-02
 
