@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 3/10 completed
+**SIs:** 4/10 completed
 
 ### SI-03.1 — Dependencies, Configuration Namespaces, and Compose Infrastructure
 - **Status:** completed
@@ -19,9 +19,9 @@
 - **Observations:** Two S3 clients: the internal one sends every request; the public one only signs URLs for clients. Both use `requestChecksumCalculation: 'WHEN_REQUIRED'`, otherwise part URLs carry a CRC32 of an empty body. Integration tests use the real MinIO of Compose and write under the `test/` prefix.
 
 ### SI-03.4 — Processing Queue and Producer
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 10/10 passing (video-processing.producer.spec.ts, video-processing.producer.integration-spec.ts, queue.module.spec.ts)
+- **Observations:** With Redis down since start, BullMQ `add()` waits forever even with `enableOfflineQueue: false` (measured in an isolated probe; `close()` still works), so the producer races the call against `ENQUEUE_TIMEOUT_MS` (3s) and answers `VIDEO_PROCESSING_UNAVAILABLE`. Queue registration lives in `VideoProcessingQueueModule` so tests and `VideosModule` share it. Known limit: a job that stalls twice is failed by BullMQ's stalled checker without a worker `failed` event, so the video would stay `processing`; repeating the completion enqueues it again.
 
 ### SI-03.5 — Upload Start and Automatic Draft
 - **Status:** pending

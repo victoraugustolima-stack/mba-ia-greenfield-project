@@ -48,3 +48,13 @@ export class TokenReuseDetectedException extends DomainException {
     );
   }
 }
+
+export class VideoProcessingUnavailableException extends DomainException {
+  constructor() {
+    super(
+      'VIDEO_PROCESSING_UNAVAILABLE',
+      503,
+      'Video processing is temporarily unavailable; try again',
+    );
+  }
+}
