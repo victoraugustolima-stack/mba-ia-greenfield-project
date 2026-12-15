@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 8/10 completed
+**SIs:** 9/10 completed
 
 ### SI-03.1 — Dependencies, Configuration Namespaces, and Compose Infrastructure
 - **Status:** completed
@@ -44,9 +44,9 @@
 - **Observations:** The integration test boots the real `WorkerModule` and waits for the status in the database: a real video becomes `ready`, an invalid file ends as `INVALID_MEDIA` after 1 attempt, a missing object (HTTP 404, temporary) ends as `PROCESSING_FAILED` after 3 attempts. TypeORM setup moved from `AppModule` to `DatabaseModule`, shared by both processes. `WorkerModule` imports `UsersModule` because `Video → Channel → User` metadata must be loaded. `VideoProcessingModule` registers `Video` in `forFeature` too: it is the worker-side submodule of the videos domain. The `video-worker` service runs `npm run start:worker:dev` and restarts until `npm install` has run on a fresh clone.
 
 ### SI-03.9 — Status, Streaming, Download, and Thumbnail
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 33/33 passing (content-disposition.util.spec.ts: 4, videos.service.integration-spec.ts: 4, videos.e2e-spec.ts: 13 with the real worker, plus the earlier video suites); full suite 243 passing, e2e 65 passing
+- **Observations:** The e2e boots `WorkerModule` in the test process (own queue prefix), uploads a real MP4, waits for `ready` through `GET /videos/:publicId/status`, then follows the 302 of stream, download and thumbnail to the storage: range `bytes=0-1023` answers 206 with the exact bytes, download carries the original name (UTF-8 and ASCII fallback), thumbnail is a JPEG. Redirects use Nest's `@Redirect()`, so controllers stay without `res`.
 
 ### SI-03.10 — OpenAPI, Documentation, and Final Verification
 - **Status:** pending

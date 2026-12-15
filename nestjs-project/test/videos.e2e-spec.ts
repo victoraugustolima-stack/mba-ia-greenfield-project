@@ -1,5 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import { Test, TestingModule } from '@nestjs/testing';
 import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -9,13 +9,17 @@ import { DomainExceptionFilter } from '../src/common/filters/domain-exception.fi
 import { ValidationExceptionFilter } from '../src/common/filters/validation-exception.filter';
 import { MailService } from '../src/mail/mail.service';
 import { cleanAllTables } from '../src/test/create-test-data-source';
+import { generateSampleMedia } from '../src/test/media-fixtures';
 import { putPart } from '../src/test/upload-helpers';
+import { waitFor } from '../src/test/wait-for';
 import { Video } from '../src/videos/entities/video.entity';
+import { WorkerModule } from '../src/worker.module';
 
 const GiB = 1024 ** 3;
 
 describe('Videos (e2e)', () => {
   let app: INestApplication<App>;
+  let worker: TestingModule;
   let dataSource: DataSource;
   let throttlerStorage: ThrottlerStorageService;
   let userCounter = 0;
@@ -42,9 +46,16 @@ describe('Videos (e2e)', () => {
     dataSource = moduleFixture.get(DataSource);
     throttlerStorage =
       moduleFixture.get<ThrottlerStorageService>(ThrottlerStorage);
+
+    // The real consumer, in this process and on the test queue prefix
+    worker = await Test.createTestingModule({
+      imports: [WorkerModule],
+    }).compile();
+    await worker.init();
   });
 
   afterAll(async () => {
+    await worker.close();
     await app.close();
   });
 
@@ -286,6 +297,156 @@ describe('Videos (e2e)', () => {
         .send({ part_numbers: [1] })
         .expect(401);
       await http().post('/videos/abcdefghijk/upload/complete').expect(401);
+    });
+  });
+
+  describe('processing, streaming and download', () => {
+    const { mp4 } = generateSampleMedia();
+
+    async function uploadVideo(
+      token: string,
+      file: Buffer,
+      filename: string,
+    ): Promise<string> {
+      const created = await http()
+        .post('/videos')
+        .auth(token, { type: 'bearer' })
+        .send({ filename, content_type: 'video/mp4', size_bytes: file.length })
+        .expect(201);
+      const publicId = created.body.public_id as string;
+      const urls = await http()
+        .post(`/videos/${publicId}/upload/part-urls`)
+        .auth(token, { type: 'bearer' })
+        .send({ part_numbers: [1] })
+        .expect(200);
+      await expect(putPart(urls.body.parts[0].url, file)).resolves.toBe(200);
+      await http()
+        .post(`/videos/${publicId}/upload/complete`)
+        .auth(token, { type: 'bearer' })
+        .expect(202);
+      return publicId;
+    }
+
+    async function waitForStatus(
+      token: string,
+      publicId: string,
+    ): Promise<{ status: string; processing_error: string | null }> {
+      return waitFor(async () => {
+        const res = await http()
+          .get(`/videos/${publicId}/status`)
+          .auth(token, { type: 'bearer' })
+          .expect(200);
+        return res.body.status === 'processing' ? null : res.body;
+      }, 20000);
+    }
+
+    it('processes an uploaded video and serves it by range, download and thumbnail', async () => {
+      const token = await loginNewUser();
+      const publicId = await uploadVideo(token, mp4, 'Férias 2026.mp4');
+
+      // Not public while processing
+      await http().get(`/videos/${publicId}`).expect(404);
+
+      await expect(waitForStatus(token, publicId)).resolves.toEqual({
+        public_id: publicId,
+        status: 'ready',
+        processing_error: null,
+      });
+
+      const details = await http().get(`/videos/${publicId}`).expect(200);
+      expect(details.body).toMatchObject({
+        public_id: publicId,
+        title: 'Férias 2026',
+        content_type: 'video/mp4',
+        size_bytes: mp4.length,
+        metadata: { width: 640, height: 360, video_codec: 'h264' },
+      });
+      expect(details.body.duration_seconds).toBeCloseTo(3, 0);
+
+      // Anonymous streaming: redirect, then a range answered with 206
+      const stream = await http().get(`/videos/${publicId}/stream`).expect(302);
+      const partial = await fetch(stream.headers.location, {
+        headers: { Range: 'bytes=0-1023' },
+      });
+      expect(partial.status).toBe(206);
+      expect(partial.headers.get('content-range')).toBe(
+        `bytes 0-1023/${mp4.length}`,
+      );
+      expect(Buffer.from(await partial.arrayBuffer())).toEqual(
+        mp4.subarray(0, 1024),
+      );
+
+      const download = await http()
+        .get(`/videos/${publicId}/download`)
+        .expect(302);
+      const file = await fetch(download.headers.location);
+      expect(file.status).toBe(200);
+      expect(file.headers.get('content-disposition')).toBe(
+        `attachment; filename="Ferias 2026.mp4"; filename*=UTF-8''F%C3%A9rias%202026.mp4`,
+      );
+      expect(Buffer.from(await file.arrayBuffer())).toEqual(mp4);
+
+      const thumbnail = await http()
+        .get(`/videos/${publicId}/thumbnail`)
+        .expect(302);
+      const image = await fetch(thumbnail.headers.location);
+      expect(image.headers.get('content-type')).toBe('image/jpeg');
+      expect(
+        Buffer.from(await image.arrayBuffer())
+          .subarray(0, 3)
+          .toString('hex'),
+      ).toBe('ffd8ff');
+    }, 40000);
+
+    it('shows a failed processing to the owner and hides the video', async () => {
+      const token = await loginNewUser();
+      const publicId = await uploadVideo(
+        token,
+        Buffer.from('this is not a video'),
+        'broken.mp4',
+      );
+
+      await expect(waitForStatus(token, publicId)).resolves.toMatchObject({
+        status: 'error',
+        processing_error: 'INVALID_MEDIA',
+      });
+      for (const path of ['', '/stream', '/download', '/thumbnail']) {
+        const res = await http().get(`/videos/${publicId}${path}`).expect(404);
+        expect(res.body.error).toBe('VIDEO_NOT_FOUND');
+      }
+      const closed = await http()
+        .post(`/videos/${publicId}/upload/complete`)
+        .auth(token, { type: 'bearer' })
+        .expect(409);
+      expect(closed.body.error).toBe('VIDEO_UPLOAD_CLOSED');
+    }, 40000);
+
+    it('keeps the status private to the owner', async () => {
+      const owner = await loginNewUser();
+      const other = await loginNewUser();
+      const created = await http()
+        .post('/videos')
+        .auth(owner, { type: 'bearer' })
+        .send({ filename: 'a.mp4', content_type: 'video/mp4', size_bytes: 10 })
+        .expect(201);
+      const publicId = created.body.public_id as string;
+
+      const own = await http()
+        .get(`/videos/${publicId}/status`)
+        .auth(owner, { type: 'bearer' })
+        .expect(200);
+      expect(own.body.status).toBe('draft');
+      await http()
+        .get(`/videos/${publicId}/status`)
+        .auth(other, { type: 'bearer' })
+        .expect(404);
+      await http().get(`/videos/${publicId}/status`).expect(401);
+      await http().get(`/videos/${publicId}/stream`).expect(404);
+    });
+
+    it('answers 404 for an unknown video', async () => {
+      const res = await http().get('/videos/doesNotExis').expect(404);
+      expect(res.body.error).toBe('VIDEO_NOT_FOUND');
     });
   });
 });

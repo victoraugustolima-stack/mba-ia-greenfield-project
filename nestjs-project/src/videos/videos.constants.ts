@@ -49,3 +49,6 @@ export const ENQUEUE_TIMEOUT_MS = 3000;
 
 // The worker reads the source through this URL during one processing attempt
 export const SOURCE_URL_EXPIRES_IN_SECONDS = 60 * 60;
+
+// Long enough to watch a long video or download 10GB on a slow link
+export const PLAYBACK_URL_EXPIRES_IN_SECONDS = 6 * 60 * 60;

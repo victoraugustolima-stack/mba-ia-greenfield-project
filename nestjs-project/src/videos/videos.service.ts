@@ -3,6 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { isPgUniqueViolationOnColumn } from '../common/database/pg-errors';
 import { VideoNotFoundException } from '../common/exceptions/domain.exception';
+import { VideoDetailsResponseDto } from './dto/video-details-response.dto';
+import { VideoStatusResponseDto } from './dto/video-upload-response.dto';
 import { Video } from './entities/video.entity';
 import { generatePublicId } from './public-id.util';
 import { VIDEO_STATUS } from './videos.constants';
@@ -73,5 +75,41 @@ export class VideosService {
       { status: VIDEO_STATUS.PROCESSING, upload_id: null },
     );
     return (result.affected ?? 0) > 0;
+  }
+
+  async getStatus(
+    publicId: string,
+    userId: string,
+  ): Promise<VideoStatusResponseDto> {
+    const video = await this.findOwnedOrFail(publicId, userId);
+    return {
+      public_id: video.public_id,
+      status: video.status,
+      processing_error: video.processing_error,
+    };
+  }
+
+  /** Public routes only see ready videos; anything else does not exist. */
+  async findReadyOrFail(publicId: string): Promise<Video> {
+    const video = await this.videoRepository.findOne({
+      where: { public_id: publicId, status: VIDEO_STATUS.READY },
+      relations: { channel: true },
+    });
+    if (!video) throw new VideoNotFoundException();
+    return video;
+  }
+
+  async getPublicDetails(publicId: string): Promise<VideoDetailsResponseDto> {
+    const video = await this.findReadyOrFail(publicId);
+    return {
+      public_id: video.public_id,
+      title: video.title,
+      duration_seconds: video.duration_seconds,
+      metadata: video.metadata,
+      content_type: video.content_type,
+      size_bytes: video.size_bytes,
+      channel: { name: video.channel.name, nickname: video.channel.nickname },
+      created_at: video.created_at,
+    };
   }
 }

@@ -76,4 +76,53 @@ describe('VideosService (integration)', () => {
       ).rejects.toBeInstanceOf(VideoNotFoundException);
     });
   });
+
+  describe('public reads', () => {
+    it('returns details of ready videos only', async () => {
+      const { channel } = await createUserWithChannel(dataSource);
+      const ready = await createVideo(dataSource, channel, {
+        status: 'ready',
+        duration_seconds: 3,
+      });
+
+      await expect(service.getPublicDetails(ready.public_id)).resolves.toEqual({
+        public_id: ready.public_id,
+        title: 'clip',
+        duration_seconds: 3,
+        metadata: null,
+        content_type: 'video/mp4',
+        size_bytes: 1024,
+        channel: { name: channel.name, nickname: channel.nickname },
+        created_at: expect.any(Date),
+      });
+      for (const status of ['draft', 'processing', 'error'] as const) {
+        const hidden = await createVideo(dataSource, channel, { status });
+        await expect(
+          service.findReadyOrFail(hidden.public_id),
+        ).rejects.toBeInstanceOf(VideoNotFoundException);
+      }
+    });
+  });
+
+  describe('getStatus', () => {
+    it('shows the failure code to the owner only', async () => {
+      const owner = await createUserWithChannel(dataSource);
+      const other = await createUserWithChannel(dataSource);
+      const video = await createVideo(dataSource, owner.channel, {
+        status: 'error',
+        processing_error: 'INVALID_MEDIA',
+      });
+
+      await expect(
+        service.getStatus(video.public_id, owner.user.id),
+      ).resolves.toEqual({
+        public_id: video.public_id,
+        status: 'error',
+        processing_error: 'INVALID_MEDIA',
+      });
+      await expect(
+        service.getStatus(video.public_id, other.user.id),
+      ).rejects.toBeInstanceOf(VideoNotFoundException);
+    });
+  });
 });

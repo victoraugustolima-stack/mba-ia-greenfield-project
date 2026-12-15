@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Redirect,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -17,16 +18,20 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { JwtPayload } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Public } from '../auth/decorators/public.decorator';
 import { ApiErrorEnvelope } from '../common/openapi/api-error-envelope.dto';
 import { CreateVideoDto } from './dto/create-video.dto';
 import { RequestPartUrlsDto } from './dto/request-part-urls.dto';
+import { VideoDetailsResponseDto } from './dto/video-details-response.dto';
 import {
   CreatedVideoResponseDto,
   PartUrlsResponseDto,
   UploadStateResponseDto,
   VideoStatusResponseDto,
 } from './dto/video-upload-response.dto';
+import { VideoPlaybackService } from './video-playback.service';
 import { VideoUploadsService } from './video-uploads.service';
+import { VideosService } from './videos.service';
 
 const ERROR_SCHEMA = { $ref: getSchemaPath(ApiErrorEnvelope) };
 const UNAUTHORIZED = {
@@ -37,6 +42,11 @@ const UNAUTHORIZED = {
 const NOT_OWNED = {
   status: 404,
   description: 'Video not found or owned by another user',
+  schema: ERROR_SCHEMA,
+};
+const NOT_READY = {
+  status: 404,
+  description: 'Video not found or not ready',
   schema: ERROR_SCHEMA,
 };
 const UPLOAD_CLOSED = {
@@ -56,7 +66,11 @@ const UPLOAD_EXPIRED = {
 @Throttle({ default: { limit: 300, ttl: 60000 } })
 @Controller('videos')
 export class VideosController {
-  constructor(private readonly videoUploadsService: VideoUploadsService) {}
+  constructor(
+    private readonly videosService: VideosService,
+    private readonly videoUploadsService: VideoUploadsService,
+    private readonly videoPlaybackService: VideoPlaybackService,
+  ) {}
 
   @Post()
   @ApiBearerAuth('access-token')
@@ -176,5 +190,91 @@ export class VideosController {
     @Param('publicId') publicId: string,
   ): Promise<VideoStatusResponseDto> {
     return this.videoUploadsService.complete(user.sub, publicId);
+  }
+
+  @Get(':publicId/status')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({
+    summary: 'Get the processing status',
+    description:
+      'Lets the owner follow the video through draft, processing, ready or error, with the failure code when processing failed.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Current status',
+    type: VideoStatusResponseDto,
+  })
+  @ApiResponse(UNAUTHORIZED)
+  @ApiResponse(NOT_OWNED)
+  async getStatus(
+    @CurrentUser() user: JwtPayload,
+    @Param('publicId') publicId: string,
+  ): Promise<VideoStatusResponseDto> {
+    return this.videosService.getStatus(publicId, user.sub);
+  }
+
+  @Public()
+  @Get(':publicId')
+  @ApiOperation({
+    summary: 'Get a video',
+    description:
+      'Returns the details of a ready video, including duration and metadata. Anyone with the URL can see it.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Video details',
+    type: VideoDetailsResponseDto,
+  })
+  @ApiResponse(NOT_READY)
+  async findOne(
+    @Param('publicId') publicId: string,
+  ): Promise<VideoDetailsResponseDto> {
+    return this.videosService.getPublicDetails(publicId);
+  }
+
+  @Public()
+  @Get(':publicId/stream')
+  @Redirect()
+  @ApiOperation({
+    summary: 'Stream a video',
+    description:
+      'Redirects to a short-lived storage URL that answers HTTP range requests with 206 Partial Content, so playback starts without downloading the file. Usable directly as the source of a video element.',
+  })
+  @ApiResponse({ status: 302, description: 'Redirect to the video file' })
+  @ApiResponse(NOT_READY)
+  async stream(@Param('publicId') publicId: string): Promise<{ url: string }> {
+    return { url: await this.videoPlaybackService.getStreamUrl(publicId) };
+  }
+
+  @Public()
+  @Get(':publicId/download')
+  @Redirect()
+  @ApiOperation({
+    summary: 'Download a video',
+    description:
+      'Redirects to a short-lived storage URL that delivers the file as an attachment with its original name.',
+  })
+  @ApiResponse({ status: 302, description: 'Redirect to the video file' })
+  @ApiResponse(NOT_READY)
+  async download(
+    @Param('publicId') publicId: string,
+  ): Promise<{ url: string }> {
+    return { url: await this.videoPlaybackService.getDownloadUrl(publicId) };
+  }
+
+  @Public()
+  @Get(':publicId/thumbnail')
+  @Redirect()
+  @ApiOperation({
+    summary: 'Get the thumbnail of a video',
+    description:
+      'Redirects to a short-lived storage URL of the JPEG frame captured during processing.',
+  })
+  @ApiResponse({ status: 302, description: 'Redirect to the JPEG image' })
+  @ApiResponse(NOT_READY)
+  async thumbnail(
+    @Param('publicId') publicId: string,
+  ): Promise<{ url: string }> {
+    return { url: await this.videoPlaybackService.getThumbnailUrl(publicId) };
   }
 }
