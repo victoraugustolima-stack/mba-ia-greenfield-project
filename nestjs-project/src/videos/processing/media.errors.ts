@@ -1,3 +1,5 @@
+import { UnrecoverableError } from 'bullmq';
+
 export const PROCESSING_ERROR = {
   INVALID_MEDIA: 'INVALID_MEDIA',
   NO_VIDEO_STREAM: 'NO_VIDEO_STREAM',
@@ -19,5 +21,15 @@ export class MediaProcessingError extends Error {
   ) {
     super(message);
     this.name = MediaProcessingError.name;
+  }
+}
+
+/** Tells BullMQ not to retry, keeping the code to record on the video. */
+export class PermanentProcessingError extends UnrecoverableError {
+  constructor(
+    readonly code: ProcessingErrorCode,
+    message: string,
+  ) {
+    super(message);
   }
 }

@@ -17,6 +17,24 @@ services:
       minio:
         condition: service_healthy
 
+  video-worker:
+    # Same image and code as the API; runs only the queue consumer (src/worker.ts)
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: ["npm", "run", "start:worker:dev"]
+    volumes:
+      - .:/home/node/app
+    # Retries while `npm install` has not run yet on a fresh clone
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
   db:
     image: postgres:17
     ports:

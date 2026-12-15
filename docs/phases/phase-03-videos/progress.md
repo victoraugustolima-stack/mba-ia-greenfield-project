@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 7/10 completed
+**SIs:** 8/10 completed
 
 ### SI-03.1 — Dependencies, Configuration Namespaces, and Compose Infrastructure
 - **Status:** completed
@@ -39,9 +39,9 @@
 - **Observations:** Fixtures are generated with FFmpeg at test time (`src/test/media-fixtures.ts`): MP4 with audio, WebM written to a pipe (no duration in the header, validation AMB-3), audio-only M4A. Besides the demuxer whitelist, `-protocol_whitelist http,https,tcp,tls` keeps FFmpeg off `file:` and other protocols. Error messages replace the presigned URL with `<source>`.
 
 ### SI-03.8 — Video Worker
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 14/14 passing (video.processor.spec.ts: 7, video-processing.service.integration-spec.ts: 4, video.processor.integration-spec.ts: 3, worker.module.spec.ts: 1); full suite 237/237, e2e 61/61
+- **Observations:** The integration test boots the real `WorkerModule` and waits for the status in the database: a real video becomes `ready`, an invalid file ends as `INVALID_MEDIA` after 1 attempt, a missing object (HTTP 404, temporary) ends as `PROCESSING_FAILED` after 3 attempts. TypeORM setup moved from `AppModule` to `DatabaseModule`, shared by both processes. `WorkerModule` imports `UsersModule` because `Video → Channel → User` metadata must be loaded. `VideoProcessingModule` registers `Video` in `forFeature` too: it is the worker-side submodule of the videos domain. The `video-worker` service runs `npm run start:worker:dev` and restarts until `npm install` has run on a fresh clone.
 
 ### SI-03.9 — Status, Streaming, Download, and Thumbnail
 - **Status:** pending

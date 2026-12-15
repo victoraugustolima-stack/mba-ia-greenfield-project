@@ -46,3 +46,6 @@ export const PROCESS_VIDEO_JOB_OPTIONS = {
 // BullMQ waits forever for a connection that never opened; past this the
 // completion answers 503 and the client repeats it
 export const ENQUEUE_TIMEOUT_MS = 3000;
+
+// The worker reads the source through this URL during one processing attempt
+export const SOURCE_URL_EXPIRES_IN_SECONDS = 60 * 60;
