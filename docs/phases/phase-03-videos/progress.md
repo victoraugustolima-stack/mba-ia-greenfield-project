@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 6/10 completed
+**SIs:** 7/10 completed
 
 ### SI-03.1 — Dependencies, Configuration Namespaces, and Compose Infrastructure
 - **Status:** completed
@@ -34,9 +34,9 @@
 - **Observations:** The integration test sends a real 16 MiB + 100 B file in two parts, checks the resume list after the first one and the 409 before the second. Supertest requests built in advance failed with ECONNREFUSED (ephemeral server already closed); the ownership e2e builds each request when it is sent.
 
 ### SI-03.7 — Media Extraction with FFmpeg
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 16/16 passing (probe-output.util.spec.ts: 9, media.service.integration-spec.ts: 7)
+- **Observations:** Fixtures are generated with FFmpeg at test time (`src/test/media-fixtures.ts`): MP4 with audio, WebM written to a pipe (no duration in the header, validation AMB-3), audio-only M4A. Besides the demuxer whitelist, `-protocol_whitelist http,https,tcp,tls` keeps FFmpeg off `file:` and other protocols. Error messages replace the presigned URL with `<source>`.
 
 ### SI-03.8 — Video Worker
 - **Status:** pending
