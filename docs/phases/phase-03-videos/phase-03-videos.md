@@ -588,19 +588,19 @@ Linearized implementation order: SI-03.1 → SI-03.2 → SI-03.3 → SI-03.4 →
 
 ## Deliverables
 
-- [ ] Redis, S3-compatible storage and video worker start with the backend through `docker compose up -d`
-- [ ] `videos` table linked to the channel, created by a generated migration
-- [ ] Draft created automatically when the upload starts
-- [ ] Upload of up to 10GB sent straight to the storage, resumable, without file content crossing the API
-- [ ] Background processing with duration and metadata extraction
-- [ ] Automatic thumbnail from a frame of the video
-- [ ] Unique URL per video, guaranteed by the database
-- [ ] Status lifecycle `draft → processing → ready/error`, with retry and failure code
-- [ ] Streaming with range requests (206), without full download
-- [ ] Download with the original file name
-- [ ] `openapi.json`, both `CLAUDE.md` files, the architecture diagram and the testing guide aligned with the code
-- [ ] All SI tests pass (`docker compose exec nestjs-api npm test`)
-- [ ] E2E tests pass (`docker compose exec nestjs-api npm run test:e2e`)
-- [ ] Type check passes (`docker compose exec nestjs-api npx tsc --noEmit`)
-- [ ] Lint passes (`docker compose exec nestjs-api npm run lint`)
-- [ ] Project builds successfully (`docker compose exec nestjs-api npm run build`)
+- [x] Redis, S3-compatible storage and video worker start with the backend through `docker compose up -d`
+- [x] `videos` table linked to the channel, created by a generated migration
+- [x] Draft created automatically when the upload starts
+- [x] Upload of up to 10GB sent straight to the storage, resumable, without file content crossing the API
+- [x] Background processing with duration and metadata extraction
+- [x] Automatic thumbnail from a frame of the video
+- [x] Unique URL per video, guaranteed by the database
+- [x] Status lifecycle `draft → processing → ready/error`, with retry and failure code
+- [x] Streaming with range requests (206), without full download
+- [x] Download with the original file name
+- [x] `openapi.json`, both `CLAUDE.md` files, the architecture diagram and the testing guide aligned with the code
+- [x] All SI tests pass (`docker compose exec nestjs-api npm test`)
+- [x] E2E tests pass (`docker compose exec nestjs-api npm run test:e2e`)
+- [x] Type check passes (`docker compose exec nestjs-api npx tsc --noEmit`)
+- [x] Lint passes (`docker compose exec nestjs-api npm run lint`)
+- [x] Project builds successfully (`docker compose exec nestjs-api npm run build`)

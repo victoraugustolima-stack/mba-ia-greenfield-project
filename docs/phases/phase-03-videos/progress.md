@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
-**Status:** in_progress
-**SIs:** 9/10 completed
+**Status:** completed
+**SIs:** 10/10 completed
 
 ### SI-03.1 — Dependencies, Configuration Namespaces, and Compose Infrastructure
 - **Status:** completed
@@ -49,6 +49,6 @@
 - **Observations:** The e2e boots `WorkerModule` in the test process (own queue prefix), uploads a real MP4, waits for `ready` through `GET /videos/:publicId/status`, then follows the 302 of stream, download and thumbnail to the storage: range `bytes=0-1023` answers 206 with the exact bytes, download carries the original name (UTF-8 and ASCII fallback), thumbnail is a JPEG. Redirects use Nest's `@Redirect()`, so controllers stay without `res`.
 
 ### SI-03.10 — OpenAPI, Documentation, and Final Verification
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** Full suite 243/243 (43 suites), e2e 66/66 (4 suites, incl. new swagger check), tsc 0, lint 0, build 0
+- **Observations:** Validated on the running Compose stack from the host: 347 MB file in 21 parts sent straight to MinIO through URLs signed for `localhost:9000`, resume after half the parts, 409 when completing early, processed by the `video-worker` container in about 1 s, range `bytes=1000000-1999999` answered 206 with identical bytes, download with accented original name, thumbnail at 10% of the duration. `node dist/worker` starts from the build. Pre-existing defect, left for a separate task: `npm run openapi:export` runs through ts-node without the Swagger CLI plugin, so request DTO schemas (auth ones included) are exported empty; response DTOs and paths are complete.
