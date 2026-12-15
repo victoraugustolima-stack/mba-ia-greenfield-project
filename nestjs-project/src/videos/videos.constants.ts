@@ -9,6 +9,30 @@ export type VideoStatus = (typeof VIDEO_STATUS)[keyof typeof VIDEO_STATUS];
 
 export const PUBLIC_ID_LENGTH = 11;
 
+const MiB = 1024 * 1024;
+
+export const MAX_VIDEO_SIZE_BYTES = 10 * 1024 * MiB;
+export const UPLOAD_PART_SIZE_BYTES = 16 * MiB;
+export const MAX_PART_URLS_PER_REQUEST = 100;
+export const PART_URL_EXPIRES_IN_SECONDS = 60 * 60;
+
+export const ACCEPTED_VIDEO_CONTENT_TYPES = [
+  'video/mp4',
+  'video/quicktime',
+  'video/webm',
+  'video/x-matroska',
+] as const;
+
+export function videoStorageKeys(videoId: string): {
+  original: string;
+  thumbnail: string;
+} {
+  return {
+    original: `videos/${videoId}/original`,
+    thumbnail: `videos/${videoId}/thumbnail.jpg`,
+  };
+}
+
 export const VIDEO_PROCESSING_QUEUE = 'video-processing';
 export const PROCESS_VIDEO_JOB = 'process-video';
 

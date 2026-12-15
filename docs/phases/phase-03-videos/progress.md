@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 4/10 completed
+**SIs:** 5/10 completed
 
 ### SI-03.1 — Dependencies, Configuration Namespaces, and Compose Infrastructure
 - **Status:** completed
@@ -24,9 +24,9 @@
 - **Observations:** With Redis down since start, BullMQ `add()` waits forever even with `enableOfflineQueue: false` (measured in an isolated probe; `close()` still works), so the producer races the call against `ENQUEUE_TIMEOUT_MS` (3s) and answers `VIDEO_PROCESSING_UNAVAILABLE`. Queue registration lives in `VideoProcessingQueueModule` so tests and `VideosModule` share it. Known limit: a job that stalls twice is failed by BullMQ's stalled checker without a worker `failed` event, so the video would stay `processing`; repeating the completion enqueues it again.
 
 ### SI-03.5 — Upload Start and Automatic Draft
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 27/27 passing (videos.service.spec.ts, videos.service.integration-spec.ts, video-uploads.service.spec.ts, upload-parts.util.spec.ts, videos.module.spec.ts, videos.e2e-spec.ts: 4)
+- **Observations:** The unique-violation check moved from `ChannelsService` to `src/common/database/pg-errors.ts`, now shared with `VideosService` (no behavior change in channels). `src/test/video-fixtures.ts` creates users, channels and videos for integration tests. `npm run lint` runs with `--fix` and removed an `as any` the e2e helper depended on; the helper now spies on `MailService` directly.
 
 ### SI-03.6 — Part URLs, Resume, and Completion
 - **Status:** pending
