@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 5/10 completed
+**SIs:** 6/10 completed
 
 ### SI-03.1 — Dependencies, Configuration Namespaces, and Compose Infrastructure
 - **Status:** completed
@@ -29,9 +29,9 @@
 - **Observations:** The unique-violation check moved from `ChannelsService` to `src/common/database/pg-errors.ts`, now shared with `VideosService` (no behavior change in channels). `src/test/video-fixtures.ts` creates users, channels and videos for integration tests. `npm run lint` runs with `--fix` and removed an `as any` the e2e helper depended on; the helper now spies on `MailService` directly.
 
 ### SI-03.6 — Part URLs, Resume, and Completion
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 34/34 passing (video-uploads.service.spec.ts: 13, video-uploads.service.integration-spec.ts: 1, videos.e2e-spec.ts: 9, plus the SI-03.5 suites still green)
+- **Observations:** The integration test sends a real 16 MiB + 100 B file in two parts, checks the resume list after the first one and the 409 before the second. Supertest requests built in advance failed with ECONNREFUSED (ephemeral server already closed); the ownership e2e builds each request when it is sent.
 
 ### SI-03.7 — Media Extraction with FFmpeg
 - **Status:** pending

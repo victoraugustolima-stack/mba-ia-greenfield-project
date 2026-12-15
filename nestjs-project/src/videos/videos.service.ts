@@ -65,4 +65,13 @@ export class VideosService {
     if (!video) throw new VideoNotFoundException();
     return video;
   }
+
+  /** Guarded transition: only a draft moves on, so repeated calls do nothing. */
+  async markProcessing(videoId: string): Promise<boolean> {
+    const result = await this.videoRepository.update(
+      { id: videoId, status: VIDEO_STATUS.DRAFT },
+      { status: VIDEO_STATUS.PROCESSING, upload_id: null },
+    );
+    return (result.affected ?? 0) > 0;
+  }
 }

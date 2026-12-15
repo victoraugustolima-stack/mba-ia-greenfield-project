@@ -9,6 +9,7 @@ import { DomainExceptionFilter } from '../src/common/filters/domain-exception.fi
 import { ValidationExceptionFilter } from '../src/common/filters/validation-exception.filter';
 import { MailService } from '../src/mail/mail.service';
 import { cleanAllTables } from '../src/test/create-test-data-source';
+import { putPart } from '../src/test/upload-helpers';
 import { Video } from '../src/videos/entities/video.entity';
 
 const GiB = 1024 ** 3;
@@ -151,6 +152,140 @@ describe('Videos (e2e)', () => {
         .post('/videos')
         .send({ filename: 'a.mp4', content_type: 'video/mp4', size_bytes: 1 })
         .expect(401);
+    });
+  });
+
+  async function startUpload(
+    token: string,
+    file: Buffer,
+  ): Promise<{ public_id: string }> {
+    const res = await http()
+      .post('/videos')
+      .auth(token, { type: 'bearer' })
+      .send({
+        filename: 'clip.mp4',
+        content_type: 'video/mp4',
+        size_bytes: file.length,
+      })
+      .expect(201);
+    return res.body as { public_id: string };
+  }
+
+  describe('upload flow', () => {
+    const file = Buffer.from('not a real video, enough for the upload');
+
+    it('lists stored parts, signs part URLs and completes with 202', async () => {
+      const token = await loginNewUser();
+      const { public_id } = await startUpload(token, file);
+
+      const empty = await http()
+        .get(`/videos/${public_id}/upload`)
+        .auth(token, { type: 'bearer' })
+        .expect(200);
+      expect(empty.body).toEqual({
+        part_size: 16 * 1024 * 1024,
+        part_count: 1,
+        uploaded_parts: [],
+      });
+
+      const urls = await http()
+        .post(`/videos/${public_id}/upload/part-urls`)
+        .auth(token, { type: 'bearer' })
+        .send({ part_numbers: [1] })
+        .expect(200);
+      expect(urls.body.expires_in).toBe(3600);
+      expect(urls.body.parts).toEqual([
+        { part_number: 1, size_bytes: file.length, url: expect.any(String) },
+      ]);
+      await expect(putPart(urls.body.parts[0].url, file)).resolves.toBe(200);
+
+      const stored = await http()
+        .get(`/videos/${public_id}/upload`)
+        .auth(token, { type: 'bearer' })
+        .expect(200);
+      expect(stored.body.uploaded_parts).toEqual([
+        { part_number: 1, size_bytes: file.length },
+      ]);
+
+      const completed = await http()
+        .post(`/videos/${public_id}/upload/complete`)
+        .auth(token, { type: 'bearer' })
+        .expect(202);
+      expect(completed.body).toEqual({ public_id, status: 'processing' });
+
+      const repeated = await http()
+        .post(`/videos/${public_id}/upload/complete`)
+        .auth(token, { type: 'bearer' })
+        .expect(202);
+      expect(repeated.body.status).toBe('processing');
+
+      const closed = await http()
+        .get(`/videos/${public_id}/upload`)
+        .auth(token, { type: 'bearer' })
+        .expect(409);
+      expect(closed.body.error).toBe('VIDEO_UPLOAD_CLOSED');
+    });
+
+    it('returns 409 VIDEO_UPLOAD_INCOMPLETE when parts are missing', async () => {
+      const token = await loginNewUser();
+      const { public_id } = await startUpload(token, file);
+
+      const res = await http()
+        .post(`/videos/${public_id}/upload/complete`)
+        .auth(token, { type: 'bearer' })
+        .expect(409);
+
+      expect(res.body.error).toBe('VIDEO_UPLOAD_INCOMPLETE');
+      const video = await dataSource
+        .getRepository(Video)
+        .findOneByOrFail({ public_id });
+      expect(video.status).toBe('draft');
+    });
+
+    it('validates part numbers', async () => {
+      const token = await loginNewUser();
+      const { public_id } = await startUpload(token, file);
+      const partUrls = (body: object) =>
+        http()
+          .post(`/videos/${public_id}/upload/part-urls`)
+          .auth(token, { type: 'bearer' })
+          .send(body);
+
+      const outside = await partUrls({ part_numbers: [2] }).expect(400);
+      expect(outside.body.error).toBe('INVALID_PART_NUMBER');
+
+      for (const part_numbers of [[], [0], [1, 1], [1.5]]) {
+        const invalid = await partUrls({ part_numbers }).expect(400);
+        expect(invalid.body.error).toBe('VALIDATION_ERROR');
+      }
+    });
+
+    it('answers 404 to anyone who is not the owner', async () => {
+      const owner = await loginNewUser();
+      const other = await loginNewUser();
+      const { public_id } = await startUpload(owner, file);
+
+      const calls = [
+        () => http().get(`/videos/${public_id}/upload`),
+        () =>
+          http()
+            .post(`/videos/${public_id}/upload/part-urls`)
+            .send({ part_numbers: [1] }),
+        () => http().post(`/videos/${public_id}/upload/complete`),
+      ];
+      for (const call of calls) {
+        const res = await call().auth(other, { type: 'bearer' }).expect(404);
+        expect(res.body.error).toBe('VIDEO_NOT_FOUND');
+      }
+    });
+
+    it('returns 401 without an access token', async () => {
+      await http().get('/videos/abcdefghijk/upload').expect(401);
+      await http()
+        .post('/videos/abcdefghijk/upload/part-urls')
+        .send({ part_numbers: [1] })
+        .expect(401);
+      await http().post('/videos/abcdefghijk/upload/complete').expect(401);
     });
   });
 });
