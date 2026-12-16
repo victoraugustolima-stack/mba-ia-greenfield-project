@@ -77,7 +77,7 @@ npm run start:prod                       # Run compiled build
 npm run start:worker:dev                 # Video worker from source (the video-worker service already runs it)
 npm run start:worker                     # Video worker from the compiled build
 npm run migration:run                    # Apply pending migrations
-npm run openapi:export                   # Regenerate openapi.json after changing endpoints or DTOs
+npm run openapi:export                   # Regenerate openapi.json after changing endpoints or DTOs (builds first: only `nest build` applies the Swagger plugin)
 
 npm test                                 # Unit tests
 npm run test:watch                       # Unit tests in watch mode
